@@ -375,7 +375,7 @@ class ProductsPage(Page):
 class OrdersPage(Page):
     title = "Orders"
     COLUMNS = [
-        ("Order", 70), ("Requester", 150), ("Office", 130), ("Product", 180),
+        ("Order", 70), ("Requester", 150), ("Department", 130), ("Product", 180),
         ("Qty", 60), ("Status", 100), ("Ordered", 130), ("Delivered", 130),
     ]
 
@@ -406,15 +406,15 @@ class OrdersPage(Page):
             if not o: return messagebox.showinfo("Missing", "Order not found.", parent=self.app)
             if o[5] == "Delivered": return messagebox.showinfo("Locked", "Delivered orders cannot be edited.", parent=self.app)
             by_id = {v: k for k, v in products.items()}
-            initial = {"requester": o[1], "office": o[2], "product": by_id.get(o[3], vals[0]), "qty": str(o[4]), "remarks": o[6]}
+            initial = {"requester": o[1], "department": o[2], "product": by_id.get(o[3], vals[0]), "qty": str(o[4]), "remarks": o[6]}
         def submit(fv):
             if not fv["requester"]: raise ValueError("Requester name is required.")
             pid = products[fv["product"]]; qty = int_value(fv["qty"], "Quantity", 1)
-            if oid is None: self.db.add_order(fv["requester"], fv["office"], pid, qty, fv["remarks"])
-            else: self.db.update_order(oid, fv["requester"], fv["office"], pid, qty, fv["remarks"])
+            if oid is None: self.db.add_order(fv["requester"], fv["department"], pid, qty, fv["remarks"])
+            else: self.db.update_order(oid, fv["requester"], fv["department"], pid, qty, fv["remarks"])
             self.refresh()
         FormDialog(self.app, "Edit Order" if oid else "New Order", [
-            ("requester", "Requester"), ("office", "Office"), ("product", "Product", vals),
+            ("requester", "Requester"), ("department", "Department"), ("product", "Product", vals),
             ("qty", "Quantity"), ("remarks", "Remarks"),
         ], submit, initial=initial)
 
@@ -536,7 +536,7 @@ class ReportsPage(Page):
 
     def _load_orders(self):
         cols = [
-            ("Order", 70), ("Requester", 150), ("Office", 130), ("Product", 180),
+            ("Order", 70), ("Requester", 150), ("Department", 130), ("Product", 180),
             ("Qty", 60), ("Status", 100), ("Ordered", 130), ("Delivered", 130)
         ]
         self.table.set_columns(cols)
