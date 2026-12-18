@@ -278,7 +278,7 @@ class DashboardPage(Page):
         self.stat_labels = {}
         specs = [
             ("products", "Products"),
-            ("units", "Units In Stock"),
+            ("quantity", "Quantity In Stock"),
             ("low", "Low / Out Of Stock"),
             ("orders", "Orders"),
             ("delivered", "Delivered"),
@@ -308,7 +308,7 @@ class DashboardPage(Page):
         for key, label in self.stat_labels.items():
             label.configure(text=str(stats[key]))
         self.low_table.load(
-            [(row[1], row[4], row[5]) for row in self.db.low_products()], lambda _row: "bad"
+            [(row[1], row[3], row[4]) for row in self.db.low_products()], lambda _row: "bad"
         )
 
 
@@ -332,19 +332,19 @@ class ProductsPage(Page):
     def refresh(self):
         rows = []
         for row in self.db.get_products(self.search.get()):
-            rows.append((row[0], row[1], row[2], row[4], row[5], stock_status(row[4], row[5])))
+            rows.append((row[0], row[1], row[2], row[3], row[4], stock_status(row[3], row[4])))
         self.table.load(rows, lambda row: "bad" if row[5] != "OK" else "good")
 
     def add(self):
         def submit(fv):
             if not fv["name"]: raise ValueError("Product name is required.")
-            self.db.add_product(fv["name"], fv["category"], fv["unit"] or "pcs",
-                                int_value(fv["qty"], "Opening stock"), int_value(fv["reorder"], "Reorder level"))
+            self.db.add_product(fv["name"], fv["category"],
+                                int_value(fv["quantity"], "Quantity"), int_value(fv["reorder"], "Reorder level"))
             self.refresh()
         FormDialog(self.app, "Add Product", [
-            ("name", "Product name"), ("category", "Category"), ("unit", "Unit"),
-            ("qty", "Opening stock"), ("reorder", "Reorder level"),
-        ], submit, initial={"unit": "pcs", "qty": "0", "reorder": "10"})
+            ("name", "Product name"), ("category", "Category"), ("quantity", "Quantity"),
+            ("reorder", "Reorder level"),
+        ], submit, initial={"quantity": "0", "reorder": "10"})
 
     def edit(self):
         row = self.table.selected_row()
@@ -352,13 +352,14 @@ class ProductsPage(Page):
         pid = int(row[0])
         p = self.db.get_product(pid)
         if not p: return messagebox.showinfo("Missing", "Product not found.", parent=self.app)
-        initial = {"name": p[1], "category": p[2], "unit": p[3], "reorder": p[5]}
+        initial = {"name": p[1], "category": p[2], "quantity": str(p[3]), "reorder": str(p[4])}
         def submit(fv):
             if not fv["name"]: raise ValueError("Product name is required.")
-            self.db.update_product(pid, fv["name"], fv["category"], fv["unit"] or "pcs", int_value(fv["reorder"], "Reorder level"))
+            self.db.update_product(pid, fv["name"], fv["category"],
+                                   int_value(fv["quantity"], "Quantity"), int_value(fv["reorder"], "Reorder level"))
             self.refresh()
         FormDialog(self.app, "Edit Product", [
-            ("name", "Product name"), ("category", "Category"), ("unit", "Unit"), ("reorder", "Reorder level"),
+            ("name", "Product name"), ("category", "Category"), ("quantity", "Quantity"), ("reorder", "Reorder level"),
         ], submit, initial=initial)
 
     def delete(self):
@@ -476,7 +477,7 @@ class LowStockPage(Page):
     def refresh(self):
         rows = []
         for r in self.db.low_products():
-            rows.append((r[0], r[1], r[4], r[5], stock_status(r[4], r[5])))
+            rows.append((r[0], r[1], r[3], r[4], stock_status(r[3], r[4])))
         self.table.load(rows, lambda _: "bad")
         self.summary.configure(text=f"{len(rows)} item(s) need restocking" if rows else "All products are above reorder level.")
 
@@ -525,13 +526,13 @@ class ReportsPage(Page):
     def _load_stock_levels(self):
         cols = [
             ("ID", 50), ("Product", 200), ("Category", 130), 
-            ("Unit", 80), ("Qty", 70), ("Reorder", 80), ("Status", 80)
+            ("Quantity", 80), ("Reorder", 80), ("Status", 80)
         ]
         self.table.set_columns(cols)
         rows = []
         for r in self.db.get_all_products():
-            rows.append((r[0], r[1], r[2], r[3], r[4], r[5], stock_status(r[4], r[5])))
-        self.table.load(rows, lambda r: "bad" if r[6] != "OK" else "good")
+            rows.append((r[0], r[1], r[2], r[3], r[4], stock_status(r[3], r[4])))
+        self.table.load(rows, lambda r: "bad" if r[5] != "OK" else "good")
 
     def _load_orders(self):
         cols = [
@@ -797,13 +798,11 @@ class LoginApp(ctk.CTk):
         self.close_db()
         self.destroy()
 
-
 def run_app():
     login = LoginApp()
     login.mainloop()
     if login.next_user:
         run_main(login.next_user, relaunch_login=run_app)
-
 
 if __name__ == "__main__":
     run_app()
